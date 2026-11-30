@@ -238,8 +238,13 @@ async function loadSlots(){
   if(requestId!==slotsRequestId||selectedDate!==requestedDate)return;
   availabilityIsStale=true;
   if(adminSession){
-   $("times").innerHTML="";
-   $("availability-note").textContent="No se pudieron verificar los horarios y bloqueos. No se mostrarán como disponibles hasta recuperar la conexión.";
+   if(localStorage.getItem(blockedCacheKey)){
+    drawTimes();
+    $("availability-note").textContent="No se pudo verificar la agenda. Se conserva la copia guardada, pendiente de actualización; no realices cambios hasta recuperar conexión.";
+   }else{
+    $("times").innerHTML="";
+    $("availability-note").textContent="No se pudieron verificar los horarios y bloqueos. No se mostrarán como disponibles hasta recuperar la conexión.";
+   }
   }else{
    drawTimes();
    $("availability-note").textContent="No se pudo actualizar la disponibilidad. Se muestran los últimos horarios guardados; pueden estar desactualizados.";
@@ -421,10 +426,10 @@ function readAdminCache(){
 function writeAdminCache(bookings,clients){
  try{localStorage.setItem(ADMIN_CACHE_KEY,JSON.stringify({bookings,clients,savedAt:Date.now()}))}catch(error){}
 }
-function renderAdminData(bookings,clients){
+function renderAdminData(bookings,clients,isVerified=true){
  const all=bookings||[],todayKey=dateKey(today);
  cachedBookings=all;allClients=clients||[];
- updateAlarmControls();syncTurnAlarms(all);
+ updateAlarmControls();if(isVerified)syncTurnAlarms(all);
  $("stat-clients").textContent=allClients.length;
  const confirmed=all.filter(x=>x.status!=="canceled");
  $("stat-total").textContent=confirmed.length;
@@ -510,7 +515,7 @@ async function renderAdmin(){
  const requestId=++adminRenderRequest;
  const cached=readAdminCache();
  if(cached){
-  renderAdminData(cached.bookings,cached.clients);
+  renderAdminData(cached.bookings,cached.clients,false);
   $("admin-cache-status").textContent="Mostrando datos guardados ("+new Date(cached.savedAt).toLocaleString("es")+" ). Verificando cambios en línea…";
   $("admin-cache-status").classList.remove("hidden");
  }else{
