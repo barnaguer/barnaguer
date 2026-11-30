@@ -1,4 +1,4 @@
-const CACHE_NAME = "barnaguer-pwa-v18";
+const CACHE_NAME = "barnaguer-pwa-v19";
 const SUPABASE_LIBRARY_URL = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
 const APP_SHELL = [
   "./",
@@ -85,18 +85,27 @@ self.addEventListener("fetch", event => {
   if (url.origin !== self.location.origin) return;
 
   if (request.mode === "navigate") {
-    // Prioriza siempre la versión publicada. La copia local queda como respaldo sin conexión.
+    // Abre inmediatamente la última copia local; actualiza la caché en segundo plano.
+    const updateInBackground = async () => {
+      const response = await fetch(request, { cache: "no-store" });
+      if (response && response.ok) {
+        const cache = await caches.open(CACHE_NAME);
+        await cache.put("./index.html", response.clone());
+      }
+      return response;
+    };
     event.respondWith((async () => {
+      const cached = await caches.match("./index.html");
+      if (cached) {
+        event.waitUntil(updateInBackground().catch(error => {
+          console.warn("BARNAGUER conservará la copia local; no se pudo actualizar:", error);
+        }));
+        return cached;
+      }
       try {
-        const response = await fetch(request, { cache: "no-store" });
-        if (response && response.ok) {
-          const cache = await caches.open(CACHE_NAME);
-          await cache.put("./index.html", response.clone());
-        }
-        return response;
+        return await updateInBackground();
       } catch (error) {
-        const cached = await caches.match("./index.html");
-        return cached || new Response("BARNAGUER no está disponible sin conexión. Conéctate a internet e inténtalo de nuevo.", {
+        return new Response("BARNAGUER no está disponible todavía. Comprueba tu conexión e inténtalo de nuevo.", {
           status: 503,
           headers: { "Content-Type": "text/plain; charset=utf-8" }
         });
