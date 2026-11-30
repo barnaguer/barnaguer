@@ -314,7 +314,7 @@ function drawTimes(){
   const b=document.createElement("button");b.type="button";
   b.className="time-option"+(selectedTime===t?" selected":"")+(isBlocked?" admin-blocked":taken?" admin-booked":tooSoon?" time-expired":"");
   b.textContent=t;
-  b.disabled=(!adminSession&&(taken||isBlocked||tooSoon))||day.getDay()===0;
+  b.disabled=(!adminSession&&(taken||isBlocked||tooSoon))||(adminSession&&availabilityIsStale)||day.getDay()===0;
   if(!taken&&!isBlocked&&!tooSoon&&day.getDay()!==0)free++;
   b.title=isBlocked?"Bloqueado por administración. Mantén pulsado para desbloquear.":taken?"Horario reservado. Mantén pulsado para cancelar y bloquear.":tooSoon?"Bloqueado: requiere al menos una hora de anticipación":adminSession?"Mantén pulsado para bloquear este horario":"";
   let pressTimer=null,longPressTriggered=false;
