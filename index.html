@@ -509,6 +509,11 @@ function renderAdminData(bookings,clients,isVerified=true){
  });
  filterBookingList();
  drawClients();
+ const bookingListEl=$("booking-list"),clientListEl=$("client-list");
+ bookingListEl.style.pointerEvents=isVerified?"":"none";
+ clientListEl.style.pointerEvents=isVerified?"":"none";
+ bookingListEl.style.opacity=isVerified?"":"0.82";
+ clientListEl.style.opacity=isVerified?"":"0.82";
 }
 async function renderAdmin(){
  if(!adminSession)return;
