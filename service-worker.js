@@ -11,16 +11,32 @@ const APP_SHELL = [
 self.addEventListener("install", event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
-    await cache.addAll(APP_SHELL);
-
-    // Descarga y guarda explícitamente la biblioteca que necesita el inicio.
-    // Si el CDN falla, la instalación del resto de la app no debe cancelarse.
-    try {
-      await cache.add(SUPABASE_LIBRARY_URL);
-    } catch (error) {
-      console.warn("No se pudo precargar Supabase:", error);
+    // Reutiliza primero los recursos de la versión anterior para que una conexión lenta
+    // no obligue a descargar de nuevo todo el paquete antes de activar esta versión.
+    for (const asset of APP_SHELL) {
+      const existing = await caches.match(asset);
+      if (existing) {
+        await cache.put(asset, existing);
+      } else {
+        try {
+          const response = await fetch(asset, { cache: "no-store" });
+          if (response && response.ok) await cache.put(asset, response);
+        } catch (error) {
+          console.warn("Se conservará pendiente la descarga del recurso:", asset);
+        }
+      }
     }
-
+    const cachedSupabase = await caches.match(SUPABASE_LIBRARY_URL);
+    if (cachedSupabase) {
+      await cache.put(SUPABASE_LIBRARY_URL, cachedSupabase);
+    } else {
+      try {
+        const response = await fetch(SUPABASE_LIBRARY_URL);
+        if (response && response.ok) await cache.put(SUPABASE_LIBRARY_URL, response);
+      } catch (error) {
+        console.warn("No se pudo precargar Supabase:", error);
+      }
+    }
     await self.skipWaiting();
   })());
 });
