@@ -83,6 +83,7 @@
  </section>
  <section id="admin-content" class="panel hidden">
   <div class="section-head"><h3>Panel de administración</h3><div class="admin-actions"><button class="btn" id="new-booking" type="button">Registrar cliente</button><button class="btn" id="admin-logout" type="button">Cerrar sesión</button></div></div>
+  <div id="admin-cache-status" class="status hidden" role="status" aria-live="polite"></div>
   <div class="admin-grid"><div class="stat"><span>Turnos registrados</span><strong id="stat-total">0</strong></div><div class="stat"><span>Turnos de hoy</span><strong id="stat-today">0</strong></div><div class="stat"><span>Clientes registrados</span><strong id="stat-clients">0</strong></div><div class="stat"><span>Próximos espacios libres</span><strong id="stat-free">0</strong></div></div>
   <div id="alarm-controls" class="stat" style="margin:16px 0;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
    <div><strong>Alarmas de turnos</strong><p class="note" id="alarm-status" style="margin:5px 0 0">Recibe un aviso sonoro un minuto antes de cada turno.</p></div>
@@ -397,27 +398,21 @@ function syncTurnAlarms(bookings){
   ? alarms.length+" alarmas programadas. Sonarán un minuto antes de cada turno."
   : "No se pudieron programar las alarmas. Revisa los permisos de Android.";
 }
-async function renderAdmin(){
- if(!adminSession)return;
- const requestId=++adminRenderRequest;
- $("booking-list").innerHTML='<div class="empty">Cargando reservas...</div>';
- let bookingResult,clientResult;
+const ADMIN_CACHE_KEY="barnaguer-admin-data-v1";
+const ADMIN_CACHE_MAX_AGE=6*60*60*1000;
+function readAdminCache(){
  try{
-  [bookingResult,clientResult]=await Promise.all([
-   db.from("bookings").select("*").order("booking_date").order("booking_time"),
-   db.from("clients").select("*").order("customer_name")
-  ]);
- }catch(error){
-  if(requestId!==adminRenderRequest||!adminSession)return;
-  $("booking-list").textContent="No se pudieron cargar las reservas. Comprueba tu conexión e inténtalo de nuevo.";
-  $("client-list").textContent="No se pudo cargar el historial de clientes.";
-  return;
- }
- if(requestId!==adminRenderRequest||!adminSession)return;
- if(bookingResult.error){$("booking-list").textContent="No se pudieron cargar las reservas: "+bookingResult.error.message;return}
- if(clientResult.error){$("client-list").textContent="No se pudo cargar el historial de clientes: "+clientResult.error.message;return}
- const all=bookingResult.data||[],todayKey=dateKey(today);
- cachedBookings=all;allClients=clientResult.data||[];
+  const cached=JSON.parse(localStorage.getItem(ADMIN_CACHE_KEY)||"null");
+  if(!cached||!Array.isArray(cached.bookings)||!Array.isArray(cached.clients)||!Number.isFinite(cached.savedAt)||Date.now()-cached.savedAt>ADMIN_CACHE_MAX_AGE)return null;
+  return cached;
+ }catch(error){return null}
+}
+function writeAdminCache(bookings,clients){
+ try{localStorage.setItem(ADMIN_CACHE_KEY,JSON.stringify({bookings,clients,savedAt:Date.now()}))}catch(error){}
+}
+function renderAdminData(bookings,clients){
+ const all=bookings||[],todayKey=dateKey(today);
+ cachedBookings=all;allClients=clients||[];
  updateAlarmControls();syncTurnAlarms(all);
  $("stat-clients").textContent=allClients.length;
  const confirmed=all.filter(x=>x.status!=="canceled");
@@ -498,6 +493,43 @@ async function renderAdmin(){
  });
  filterBookingList();
  drawClients();
+}
+async function renderAdmin(){
+ if(!adminSession)return;
+ const requestId=++adminRenderRequest;
+ const cached=readAdminCache();
+ if(cached){
+  renderAdminData(cached.bookings,cached.clients);
+  $("admin-cache-status").textContent="Mostrando datos guardados ("+new Date(cached.savedAt).toLocaleString("es")+" ). Verificando cambios en línea…";
+  $("admin-cache-status").classList.remove("hidden");
+ }else{
+  $("booking-list").innerHTML='<div class="empty">Cargando reservas...</div>';
+  $("client-list").innerHTML='<div class="empty">Cargando clientes...</div>';
+  $("admin-cache-status").classList.add("hidden");
+ }
+ try{
+  const [bookingResult,clientResult]=await Promise.all([
+   db.from("bookings").select("*").order("booking_date").order("booking_time"),
+   db.from("clients").select("*").order("customer_name")
+  ]);
+  if(requestId!==adminRenderRequest||!adminSession)return;
+  if(bookingResult.error)throw bookingResult.error;
+  if(clientResult.error)throw clientResult.error;
+  const bookings=bookingResult.data||[],clients=clientResult.data||[];
+  writeAdminCache(bookings,clients);
+  renderAdminData(bookings,clients);
+  $("admin-cache-status").textContent="Datos actualizados y verificados.";
+  $("admin-cache-status").classList.remove("hidden");
+ }catch(error){
+  if(requestId!==adminRenderRequest||!adminSession)return;
+  if(cached){
+   $("admin-cache-status").textContent="Sin verificación en línea. Se conserva la copia guardada; no la uses para confirmar cambios.";
+   $("admin-cache-status").classList.remove("hidden");
+  }else{
+   $("booking-list").textContent="No se pudieron cargar las reservas. Comprueba tu conexión e inténtalo de nuevo.";
+   $("client-list").textContent="No se pudo cargar el historial de clientes.";
+  }
+ }
 }
 function filterBookingList(){
  const query=($("booking-search").value||"").trim().toLowerCase();
@@ -793,7 +825,7 @@ $("admin-logout").onclick=async()=>{
  try{
   const {error}=await db.auth.signOut();
   if(error)throw error;
-  adminSession=null;blockedSlots=[];updateAdminView();if(selectedDate)await loadSlots();
+  adminSession=null;blockedSlots=[];try{localStorage.removeItem(ADMIN_CACHE_KEY)}catch(cacheError){}updateAdminView();if(selectedDate)await loadSlots();
  }catch(error){
   status("admin-login-status","No se pudo cerrar la sesión. Comprueba tu conexión e inténtalo de nuevo.");
  }finally{
