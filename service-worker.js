@@ -85,25 +85,23 @@ self.addEventListener("fetch", event => {
   if (url.origin !== self.location.origin) return;
 
   if (request.mode === "navigate") {
-    // Abre inmediatamente la última copia local; actualiza la caché en segundo plano.
-    const updateInBackground = async () => {
-      const response = await fetch(request, { cache: "no-store" });
+    // Devuelve la copia local sin esperar a Internet y actualiza la caché en segundo plano.
+    const cachedPage = caches.match("./index.html");
+    const updatePromise = fetch(request, { cache: "no-store" }).then(async response => {
       if (response && response.ok) {
         const cache = await caches.open(CACHE_NAME);
         await cache.put("./index.html", response.clone());
       }
       return response;
-    };
+    });
+    event.waitUntil(updatePromise.catch(error => {
+      console.warn("BARNAGUER conservará la copia local; no se pudo actualizar:", error);
+    }));
     event.respondWith((async () => {
-      const cached = await caches.match("./index.html");
-      if (cached) {
-        event.waitUntil(updateInBackground().catch(error => {
-          console.warn("BARNAGUER conservará la copia local; no se pudo actualizar:", error);
-        }));
-        return cached;
-      }
+      const cached = await cachedPage;
+      if (cached) return cached;
       try {
-        return await updateInBackground();
+        return await updatePromise;
       } catch (error) {
         return new Response("BARNAGUER no está disponible todavía. Comprueba tu conexión e inténtalo de nuevo.", {
           status: 503,
