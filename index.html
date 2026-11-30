@@ -191,21 +191,32 @@ async function loadSlots(){
  const requestId=++slotsRequestId;
  const requestedDate=selectedDate;
  const cacheKey="barnaguer-booked-slots-"+requestedDate;
- const readCache=()=>{try{const cached=JSON.parse(localStorage.getItem(cacheKey)||"[]");return Array.isArray(cached)?[...new Set(cached.filter(t=>TIMES.includes(t)))]:[]}catch(error){return []}};
+ const readCache=key=>{try{const cached=JSON.parse(localStorage.getItem(key)||"[]");return Array.isArray(cached)?[...new Set(cached.filter(t=>TIMES.includes(t)))]:[]}catch(error){return []}};
+ bookedSlots=readCache(cacheKey);
+ const blockedCacheKey="barnaguer-blocked-slots-"+requestedDate;
+ if(adminSession)blockedSlots=readCache(blockedCacheKey);
+ availabilityIsStale=true;
  if(!db||!navigator.onLine){
-  bookedSlots=readCache();
-  availabilityIsStale=true;drawTimes();
-  $("availability-note").textContent="Sin conexión: se muestran horarios guardados como referencia. La disponibilidad puede haber cambiado; no se puede confirmar una reserva ahora.";
+  if(adminSession&&!localStorage.getItem(blockedCacheKey)){
+   $("times").innerHTML="";
+   $("availability-note").textContent="Sin conexión: todavía no hay una copia guardada de los bloqueos de este día. No se mostrarán horarios como disponibles.";
+  }else{
+   drawTimes();
+   $("availability-note").textContent=adminSession
+    ?"Sin verificar: se muestran los horarios y bloqueos guardados como referencia. No realices cambios hasta recuperar conexión."
+    :"Sin conexión: se muestran horarios guardados como referencia. La disponibilidad puede haber cambiado; no se puede confirmar una reserva ahora.";
+  }
   return;
  }
- bookedSlots=readCache();
- availabilityIsStale=true;
- if(adminSession){
+ if(adminSession&&localStorage.getItem(blockedCacheKey)){
+  drawTimes();
+  $("availability-note").textContent="Mostrando horarios guardados. Pendientes de verificación en línea…";
+ }else if(adminSession){
   $("times").innerHTML="";
   $("availability-note").textContent="Consultando horarios y bloqueos...";
  }else{
   drawTimes();
-  $("availability-note").textContent=bookedSlots.length?"Actualizando disponibilidad...":"Consultando horarios...";
+  $("availability-note").textContent=bookedSlots.length?"Mostrando horarios guardados. Verificando disponibilidad…":"Consultando horarios...";
  }
  try{
   const {data,error}=await db.rpc("get_booked_slots",{p_booking_date:requestedDate});
@@ -219,7 +230,7 @@ async function loadSlots(){
    freshBlocked=normalizeSlotRows(blockedData);
   }
   if(requestId!==slotsRequestId||selectedDate!==requestedDate)return;
-  try{localStorage.setItem(cacheKey,JSON.stringify(freshSlots))}catch(storageError){}
+  try{localStorage.setItem(cacheKey,JSON.stringify(freshSlots));if(adminSession)localStorage.setItem(blockedCacheKey,JSON.stringify(freshBlocked))}catch(storageError){}
   bookedSlots=freshSlots;
   blockedSlots=freshBlocked;
   availabilityIsStale=false;drawTimes();
