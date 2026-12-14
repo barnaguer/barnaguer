@@ -1021,9 +1021,20 @@ init();
 </script>
 <script>
 if ("serviceWorker" in navigator) {
-  // Cuando se activa una versión nueva, limpia la caché nativa de Android
-  // y recarga la aplicación para mostrar inmediatamente el contenido actualizado.
+  // Cuando se activa una versión nueva, actualiza la pantalla sin esperar otra apertura.
   navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (window.BarnaguerUpdates && typeof window.BarnaguerUpdates.refreshAfterUpdate === "function") {
+      window.BarnaguerUpdates.refreshAfterUpdate();
+    } else {
+      window.location.reload();
+    }
+  });
+
+  // El service worker avisa cuando ha descargado contenido distinto del que estaba en caché.
+  // La pantalla se recarga entonces desde la copia recién actualizada.
+  navigator.serviceWorker.addEventListener("message", event => {
+    if (!event.data || event.data.type !== "BARNAGUER_CONTENT_UPDATED" || window.__barnaguerContentRefreshStarted) return;
+    window.__barnaguerContentRefreshStarted = true;
     if (window.BarnaguerUpdates && typeof window.BarnaguerUpdates.refreshAfterUpdate === "function") {
       window.BarnaguerUpdates.refreshAfterUpdate();
     } else {
