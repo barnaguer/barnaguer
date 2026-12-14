@@ -1,4 +1,7 @@
 name: Build BARNAGUER Android
+permissions:
+  contents: write
+
 on:
   workflow_dispatch:
   push:
@@ -73,6 +76,16 @@ jobs:
           name: barnaguer-android-release
           path: android/app/build/outputs/apk/release/app-release.apk
           retention-days: 30
+      - name: Publish BARNAGUER v1.5 on GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.5
+          name: BARNAGUER v1.5
+          target_commitish: ${{ github.sha }}
+          body: Actualización de BARNAGUER con los precios vigentes de los servicios.
+          files: android/app/build/outputs/apk/release/app-release.apk
+          make_latest: true
+          fail_on_unmatched_files: true
       - name: Remove signing key
         if: always()
         run: rm -f android/release-key.p12
