@@ -114,7 +114,12 @@ self.addEventListener("fetch", event => {
         if (changed) {
           const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
           for (const client of windows) {
-            client.postMessage({ type: "BARNAGUER_CONTENT_UPDATED" });
+            // Recarga incluso versiones antiguas de la app que todavía no conocen el mensaje.
+            if (typeof client.navigate === "function") {
+              await client.navigate(client.url);
+            } else {
+              client.postMessage({ type: "BARNAGUER_CONTENT_UPDATED" });
+            }
           }
         }
       }
