@@ -106,7 +106,17 @@ self.addEventListener("fetch", event => {
     const updatePromise = fetch(request, { cache: "no-store" }).then(async response => {
       if (response && response.ok) {
         const cache = await caches.open(CACHE_NAME);
+        const previous = await caches.match("./index.html");
+        const changed = previous
+          ? (await previous.clone().text()) !== (await response.clone().text())
+          : false;
         await cache.put("./index.html", response.clone());
+        if (changed) {
+          const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+          for (const client of windows) {
+            client.postMessage({ type: "BARNAGUER_CONTENT_UPDATED" });
+          }
+        }
       }
       return response;
     });
