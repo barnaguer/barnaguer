@@ -706,9 +706,9 @@ function drawClients(){
     const appointment=relativeDay
      ?"📝 Para recordarte que tienes cita para "+relativeDay+" "+labelDate(visitDate)+" a las "+nextVisit.booking_time+". Registra este contacto para cuando necesites tu próximo Corte de Cabello."
      :"📝 Para recordarte que tienes cita el "+labelDate(visitDate)+" a las "+nextVisit.booking_time+". Registra este contacto para cuando necesites tu próximo Corte de Cabello.";
-    reminder="Qué tal "+(c.customer_name||"")+", por acá Marcos Barnaguer el BARBERO de frente a la Panadería de 298..\\n\\n"+appointment+"\\n\\n📲 Llama o escribe y te reservo un espacio disponible. Saludos 👍🏻";
+    reminder="Qué tal "+(c.customer_name||"")+", por acá Marcos Barnaguer el BARBERO de frente a la Panadería de 298..\n\n"+appointment+"\n\n📲 Llama o escribe y te reservo un espacio disponible. Saludos 👍🏻";
    }else{
-    reminder="Qué tal "+(c.customer_name||"")+", por acá Marcos Barnaguer el BARBERO de frente a la Panadería de 298..\\n\\n📝 Registra este contacto para cuando necesites tu próximo Corte de Cabello.\\n\\n📲 Llama o escribe y te reservo un espacio disponible. Saludos 👍🏻";
+    reminder="Qué tal "+(c.customer_name||"")+", por acá Marcos Barnaguer el BARBERO de frente a la Panadería de 298..\n\n📝 Registra este contacto para cuando necesites tu próximo Corte de Cabello.\n\n📲 Llama o escribe y te reservo un espacio disponible. Saludos 👍🏻";
    }
    whatsappBtn.href="https://wa.me/"+phoneDigits+"?text="+encodeURIComponent(reminder);whatsappBtn.target="_blank";whatsappBtn.rel="noopener noreferrer";actions.appendChild(whatsappBtn)
   }
