@@ -27,6 +27,14 @@ public class MainActivity extends Activity {
         webView.getSettings().setDomStorageEnabled(true);
         webView.getSettings().setDatabaseEnabled(true);
         webView.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                return handleExternalUrl(url);
+            }
+
+            @Override public boolean shouldOverrideUrlLoading(WebView view, android.webkit.WebResourceRequest request) {
+                return handleExternalUrl(request.getUrl().toString());
+            }
+
             @Override public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
                 view.evaluateJavascript(
@@ -99,6 +107,37 @@ public class MainActivity extends Activity {
         webView.loadUrl("https://barnaguer.github.io/barnaguer/");
     }
 
+
+
+
+    // Abre WhatsApp fuera del WebView y conserva el URI completo del mensaje.
+    private boolean handleExternalUrl(String url) {
+        Uri uri = Uri.parse(url);
+        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase();
+        String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase();
+        boolean isWhatsAppLink = "whatsapp".equals(scheme) ||
+            ("https".equals(scheme) && ("wa.me".equals(host) ||
+             "api.whatsapp.com".equals(host) || "web.whatsapp.com".equals(host)));
+        if (!isWhatsAppLink) return false;
+
+        Intent businessIntent = new Intent(Intent.ACTION_VIEW, uri);
+        businessIntent.setPackage("com.whatsapp.w4b");
+        try {
+            startActivity(businessIntent);
+            return true;
+        } catch (Exception businessUnavailable) {
+            try {
+                Intent fallbackIntent = new Intent(Intent.ACTION_VIEW, uri);
+                startActivity(fallbackIntent);
+                return true;
+            } catch (Exception noHandler) {
+                android.widget.Toast.makeText(this,
+                    "No se pudo abrir WhatsApp. Comprueba que WhatsApp Business esté instalado.",
+                    android.widget.Toast.LENGTH_LONG).show();
+                return true;
+            }
+        }
+    }
 
     private class UpdatesBridge {
         @JavascriptInterface public void refreshAfterUpdate() {
