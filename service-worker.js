@@ -1,4 +1,4 @@
-const CACHE_NAME = "barnaguer-pwa-v19";
+const CACHE_NAME = "barnaguer-pwa-v20";
 const SUPABASE_LIBRARY_URL = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
 const APP_SHELL = [
   "./",
@@ -14,6 +14,18 @@ self.addEventListener("install", event => {
     // Reutiliza primero los recursos de la versión anterior para que una conexión lenta
     // no obligue a descargar de nuevo todo el paquete antes de activar esta versión.
     for (const asset of APP_SHELL) {
+      // Actualiza la página principal primero; si falla la red, conserva la copia local.
+      if (asset === "./index.html") {
+        try {
+          const response = await fetch(asset, { cache: "no-store" });
+          if (response && response.ok) {
+            await cache.put(asset, response);
+            continue;
+          }
+        } catch (error) {
+          console.warn("No se pudo actualizar la página; se usará la copia local.");
+        }
+      }
       const existing = await caches.match(asset);
       if (existing) {
         await cache.put(asset, existing);
