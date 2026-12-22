@@ -697,7 +697,21 @@ function drawClients(){
   else if(lastVisit)card.innerHTML+="<small><strong>Último turno:</strong> "+labelDate(fromKey(lastVisit.booking_date))+" · "+esc(lastVisit.booking_time)+"</small>";
   const actions=document.createElement("div");actions.className="client-actions";
   const phoneDigits=String(c.customer_phone||"").replace(/\\D/g,"");
-  if(phoneDigits){const whatsappBtn=document.createElement("a");whatsappBtn.className="btn";whatsappBtn.textContent="WhatsApp";whatsappBtn.href="https://wa.me/"+phoneDigits+"?text="+encodeURIComponent("Hola "+clientLabel(c)+", te contacto desde BARNAGUER.");whatsappBtn.target="_blank";whatsappBtn.rel="noopener noreferrer";actions.appendChild(whatsappBtn)}
+  if(phoneDigits){
+   const whatsappBtn=document.createElement("a");whatsappBtn.className="btn";whatsappBtn.textContent="WhatsApp";
+   let reminder="";
+   if(nextVisit){
+    const visitDate=fromKey(nextVisit.booking_date),dayOffset=Math.round((visitDate-today)/86400000);
+    const relativeDay=dayOffset===0?"HOY":dayOffset===1?"MAÑANA":dayOffset===2?"PASADO MAÑANA":"";
+    const appointment=relativeDay
+     ?"📝 Para recordarte que tienes cita para "+relativeDay+" "+labelDate(visitDate)+" a las "+nextVisit.booking_time+". Registra este contacto para cuando necesites tu próximo Corte de Cabello."
+     :"📝 Para recordarte que tienes cita el "+labelDate(visitDate)+" a las "+nextVisit.booking_time+". Registra este contacto para cuando necesites tu próximo Corte de Cabello.";
+    reminder="Qué tal "+(c.customer_name||"")+", por acá Marcos Barnaguer el BARBERO de frente a la Panadería de 298..\\n\\n"+appointment+"\\n\\n📲 Llama o escribe y te reservo un espacio disponible. Saludos 👍🏻";
+   }else{
+    reminder="Qué tal "+(c.customer_name||"")+", por acá Marcos Barnaguer el BARBERO de frente a la Panadería de 298..\\n\\n📝 Registra este contacto para cuando necesites tu próximo Corte de Cabello.\\n\\n📲 Llama o escribe y te reservo un espacio disponible. Saludos 👍🏻";
+   }
+   whatsappBtn.href="https://wa.me/"+phoneDigits+"?text="+encodeURIComponent(reminder);whatsappBtn.target="_blank";whatsappBtn.rel="noopener noreferrer";actions.appendChild(whatsappBtn)
+  }
   const btn=document.createElement("button");btn.type="button";btn.className="btn";btn.textContent="Ver historial";btn.onclick=()=>showClientHistory(c);
   const rebookBtn=document.createElement("button");rebookBtn.type="button";rebookBtn.className="btn";rebookBtn.textContent="Registrar nuevo turno";rebookBtn.onclick=()=>{const wrap=$("admin-form-wrap");$("admin-form").reset();$("admin-name").value=c.customer_name||"";$("admin-phone").value=c.customer_phone||"";wrap.classList.remove("hidden");$("admin-date").min=dateKey(today);$("admin-date").value=dateKey(today);$("admin-date").max=(()=>{const d=new Date(today);d.setDate(d.getDate()+30);return dateKey(d)})();$("admin-time").innerHTML=TIMES.map(t=>'<option value="'+t+'">'+t+'</option>').join("");wrap.scrollIntoView({behavior:"smooth",block:"start"});};
   const contactBtn=document.createElement("button");contactBtn.type="button";contactBtn.className="btn"+(c.google_contact_saved?" saved":"");contactBtn.textContent=c.google_contact_saved?"Guardado en Google":"Guardar contacto";contactBtn.disabled=!!c.google_contact_saved;
